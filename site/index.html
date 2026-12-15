@@ -104,6 +104,7 @@
   .freshness.dead { background: var(--crit-bg); border-color: var(--crit-bd); color: var(--crit-fg); }
   .freshness.dead .dot { background: currentColor; }
   .freshness b { font-weight: 600; }
+  .freshness a { color: inherit; text-decoration: underline; font-weight: 600; }
 
   /* ---- stat tiles ---- */
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin: 16px 0 0; }
@@ -314,9 +315,17 @@ function renderFreshness() {
   const txt = document.getElementById('freshText');
   el.className = 'freshness' + (hours > 72 ? ' dead' : hours > 26 ? ' stale' : '');
 
+  const actions = `<a href="https://github.com/jaredh39/pokemon-events/actions" target="_blank" rel="noopener">check Actions</a>`;
   let msg = `Updated <b>${ago(generatedAt)}</b> — ${new Date(generatedAt).toLocaleString()}`;
-  if (hours > 72) msg += ` · <b>This data is stale.</b> The scheduled refresh has not succeeded in over 3 days.`;
-  else if (hours > 26) msg += ` · <b>Refresh may have failed</b> — expected every 12 hours.`;
+  if (hours > 168) {
+    // The schedule being switched off looks identical to a broken collector
+    // from here, so name the likeliest cause rather than just "stale".
+    msg += ` · <b>Over a week old.</b> GitHub disables scheduled workflows after 60 days of repo inactivity — ${actions}.`;
+  } else if (hours > 72) {
+    msg += ` · <b>This data is stale.</b> No successful refresh in 3 days — ${actions}.`;
+  } else if (hours > 26) {
+    msg += ` · <b>Refresh may have failed</b> — expected every 6 hours — ${actions}.`;
+  }
   if (failures.length) {
     msg += ` · <b>Partial run:</b> ${failures.map((f) => esc(f.metro)).join(', ')} failed to collect.`;
     if (hours <= 26) el.className = 'freshness stale';

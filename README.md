@@ -149,8 +149,14 @@ npm run serve       # preview at http://localhost:4173
 
 ## Maintenance notes
 
-- **Scheduled workflows are disabled after 60 days of repo inactivity.** GitHub
-  emails first. Any push re-enables them.
+- **Scheduled workflows are disabled after 60 days of repo inactivity.** This
+  already happened once: the notifier's state commits were the only thing
+  committing to the repo, so when notifications started failing, state stopped
+  changing, no commits were made, and the schedule was switched off on day 60
+  — while every run up to that point reported success. The "Update liveness
+  heartbeat" step now writes `state/last-run.txt` at most every 5 days so the
+  clock is reset deliberately rather than as a side effect of another feature.
+  If it happens again: `gh workflow enable "Refresh event data"`.
 - **If a run starts failing**, it is almost certainly a selector in
   `collect.mjs`. The likely suspects are the cookie banner, the
   Locations/Events switch (`input[id$="DoubleSwitch"]`), and the Google Places
