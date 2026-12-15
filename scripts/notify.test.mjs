@@ -32,16 +32,28 @@ async function fixture(seen) {
     events: [EVENT('guid-a', 'cup'), EVENT('guid-b', 'prerelease')],
   }));
   await writeFile(seenPath, JSON.stringify(seen));
-  return { dir, dataPath, seenPath };
+  // Own config, so these tests keep passing whether or not notifications are
+  // currently enabled in the real config.json.
+  const configPath = path.join(dir, 'config.json');
+  await writeFile(configPath, JSON.stringify({
+    notify: {
+      enabled: true,
+      metros: ['bay-area'],
+      categories: ['prerelease', 'cup', 'challenge'],
+      dashboardUrl: 'https://example.invalid/',
+    },
+  }));
+  return { dir, dataPath, seenPath, configPath };
 }
 
-function run({ dataPath, seenPath, webhook }) {
+function run({ dataPath, seenPath, configPath, webhook }) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [SCRIPT], {
       env: {
         ...process.env,
         NOTIFY_DATA: dataPath,
         NOTIFY_STATE: seenPath,
+        NOTIFY_CONFIG: configPath,
         DISCORD_WEBHOOK: webhook ?? '',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -54,10 +66,10 @@ function run({ dataPath, seenPath, webhook }) {
 }
 
 test('an unsent alert does not advance state', async (t) => {
-  const { dir, dataPath, seenPath } = await fixture({});
+  const { dir, dataPath, seenPath, configPath } = await fixture({});
   t.after(() => rm(dir, { recursive: true, force: true }));
 
-  const { code, out } = await run({ dataPath, seenPath, webhook: '' });
+  const { code, out } = await run({ dataPath, seenPath, configPath, webhook: '' });
 
   assert.equal(code, 1, 'should exit non-zero so the misconfiguration is visible');
   assert.match(out, /state NOT advanced/);
@@ -66,7 +78,7 @@ test('an unsent alert does not advance state', async (t) => {
 });
 
 test('state advances only after Discord accepts the post', async (t) => {
-  const { dir, dataPath, seenPath } = await fixture({});
+  const { dir, dataPath, seenPath, configPath } = await fixture({});
   const received = [];
   const server = createServer((req, res) => {
     let b = ''; req.on('data', (c) => (b += c));
@@ -76,7 +88,7 @@ test('state advances only after Discord accepts the post', async (t) => {
   t.after(() => { server.close(); return rm(dir, { recursive: true, force: true }); });
 
   const { code } = await run({
-    dataPath, seenPath, webhook: `http://localhost:${server.address().port}/hook`,
+    dataPath, seenPath, configPath, webhook: `http://localhost:${server.address().port}/hook`,
   });
 
   assert.equal(code, 0);
@@ -87,13 +99,13 @@ test('state advances only after Discord accepts the post', async (t) => {
 });
 
 test('a rejected post leaves state untouched for the next run', async (t) => {
-  const { dir, dataPath, seenPath } = await fixture({});
+  const { dir, dataPath, seenPath, configPath } = await fixture({});
   const server = createServer((_, res) => res.writeHead(400).end('bad webhook'));
   await new Promise((r) => server.listen(0, r));
   t.after(() => { server.close(); return rm(dir, { recursive: true, force: true }); });
 
   const { code } = await run({
-    dataPath, seenPath, webhook: `http://localhost:${server.address().port}/hook`,
+    dataPath, seenPath, configPath, webhook: `http://localhost:${server.address().port}/hook`,
   });
 
   assert.equal(code, 1);
@@ -109,9 +121,18 @@ test('the first run seeds silently instead of firing a backlog', async (t) => {
     from: '2026-09-30', to: '2026-11-29',
     events: [EVENT('guid-a', 'cup'), EVENT('guid-b', 'prerelease')],
   }));
+  const configPath = path.join(dir, 'config.json');
+  await writeFile(configPath, JSON.stringify({
+    notify: {
+      enabled: true,
+      metros: ['bay-area'],
+      categories: ['prerelease', 'cup', 'challenge'],
+      dashboardUrl: 'https://example.invalid/',
+    },
+  }));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
-  const { code, out } = await run({ dataPath, seenPath, webhook: 'http://127.0.0.1:1/hook' });
+  const { code, out } = await run({ dataPath, seenPath, configPath, webhook: 'http://127.0.0.1:1/hook' });
 
   assert.equal(code, 0, 'seeding must not attempt delivery');
   assert.match(out, /Seeded notification state with 2/);

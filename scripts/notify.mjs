@@ -18,6 +18,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Overridable so the state-safety behaviour can be tested against fixtures.
 const SEEN_PATH = process.env.NOTIFY_STATE ?? path.join(ROOT, 'state', 'seen.json');
 const DATA_PATH = process.env.NOTIFY_DATA ?? path.join(ROOT, 'site', 'data.json');
+// Overridable so the tests exercise delivery and state semantics against a
+// fixture, rather than against whatever config.json currently happens to say.
+const CONFIG_PATH = process.env.NOTIFY_CONFIG ?? path.join(ROOT, 'config.json');
 
 // Validated categorical palette, as integers for Discord's embed colour.
 const COLOR = { prerelease: 0x1baf7a, cup: 0x2a78d6, challenge: 0xeb6834, mixed: 0x2a78d6 };
@@ -123,7 +126,7 @@ async function send(webhook, events, dashboardUrl) {
 }
 
 async function main() {
-  const config = JSON.parse(await readFile(path.join(ROOT, 'config.json'), 'utf8'));
+  const config = JSON.parse(await readFile(CONFIG_PATH, 'utf8'));
   const notify = config.notify ?? {};
   if (notify.enabled === false) {
     log('Notifications disabled in config.');

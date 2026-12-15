@@ -92,8 +92,17 @@ and the dashboard's own freshness banner flags it.
 
 ## Discord notifications
 
+**Currently off** (`notify.enabled: false`, set 2026-12-14). The webhook secret
+was never configured, so this never delivered anything; it was switched off so
+the step stops reporting failure on every run. Nothing else depends on it —
+see the liveness note under Maintenance.
+
+To turn it back on, set `notify.enabled` to `true` and set the secret as below.
+**Delete `state/seen.json` first** — otherwise the first run alerts on every
+event banked since 2026-09-30. Deleting it makes the next run seed silently.
+
 `scripts/notify.mjs` posts newly-listed events to a Discord webhook after each
-collection. Configured in `config.json` under `notify` — currently Bay Area
+collection. Configured in `config.json` under `notify` — Bay Area
 Prereleases, Cups and Challenges.
 
 **Why "newly listed" and not "registration opened":** `Registration_start` is

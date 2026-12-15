@@ -4,7 +4,8 @@
   "product": "tcg",
   "defaultTypes": ["cup", "challenge", "prerelease", "league"],
   "notify": {
-    "enabled": true,
+    "_disabled": "Turned off 2026-12-14; the Discord webhook was never configured. Set enabled back to true (and set the DISCORD_WEBHOOK secret) to resume. Delete state/seen.json first, or the first run will alert on every event banked since 2026-09-30.",
+    "enabled": false,
     "metros": ["bay-area"],
     "categories": ["prerelease", "cup", "challenge"],
     "dashboardUrl": "https://jaredh39.github.io/pokemon-events/"
